@@ -100,7 +100,8 @@ def save_stats(flat_samples, run_name=None, output_path=None):
 
 #########################
 
-def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median = False, median_params = [7., -2., 0.0, 0.0], plot_random_draws = True, title = None, savefile = False, savefile_name = "example_fit"):
+def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median = False, median_params = [7., -2., 0.0, 0.0],
+                 plot_random_draws = True, title = None, savefile = False, savefile_name = "example_fit"):
     """
     A plotting function for examining the goodness-of-fit for models in the final sampler object after the MCMC run.
     
@@ -138,10 +139,11 @@ def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median
 
     ### Mark intervals that were masked during fitting
     ### Could probably done a smarter way using the mask object itself instead of windowlist
-    for k in range(len(windowlist)):
-        maskout = np.where((x >= windowlist[k][0]) & (x <= windowlist[k][1]))
-        ax[0].fill_between(x[maskout], 0, 1e6, alpha = 0.5, color='lightgrey', lw=0)
-        ax[1].fill_between(x[maskout], -10, 10, alpha = 0.5, color='lightgrey', lw=0)
+    if windowlist is not None:
+        for k in range(len(windowlist)):
+            maskout = np.where((x >= windowlist[k][0]) & (x <= windowlist[k][1]))
+            ax[0].fill_between(x[maskout], 0, 1e6, alpha = 0.5, color='lightgrey', lw=0)
+            ax[1].fill_between(x[maskout], -10, 10, alpha = 0.5, color='lightgrey', lw=0)
 
     ### Optionally plot an individual model (typically a "best fit")
     if plot_median == True:
@@ -150,7 +152,7 @@ def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median
         ax[0].step(x, total_model, color = 'royalblue', lw=1, label = 'Optimal Model', zorder=500)
     
     ### Formatting the upper panel and setting the plot title
-    ax[0].set_xlim(np.min(x[mask]-20.), np.max(x[mask]+20.))
+    # ax[0].set_xlim(np.min(x[mask]-20.), np.max(x[mask]+20.))
     ax[1].set_xlabel(r"Wavelength ($\AA$)")
     
     ylim_low, ylim_high = 0.1 * np.median(y[y != 0.]), 2 * np.median(y[y != 0.])
@@ -171,7 +173,7 @@ def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median
             nearest_t, nearest_z = _nearest_age(t)[0], _nearest_metallicity(z)[0]
 
             draw_y_model = 10**(amp) * modelcube[nearest_z].data[nearest_t]
-            
+
             if add_nebular == True:
                 draw_nebcont = nebular_continuum(x, [t, z, ebv, amp], iontable)
             else:
@@ -182,7 +184,7 @@ def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median
             ax[0].step(x, total_model, alpha=  0.15, lw=1, ls=':', color='teal', zorder=0)
             ax[1].step(x[mask], (y[mask] - total_model[mask])/y[mask], ls=":", alpha=  0.05, lw=1, color='teal', zorder=1)
 
-        
+
         ### Add label for random draws
         handles, labels = ax[0].get_legend_handles_labels()
         legend_resid = Line2D([0], [0], label='Random Draw from PDF', ls = ":", alpha =0.5, lw=1, color='teal')
@@ -190,7 +192,7 @@ def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median
 
         ax[0].legend(loc='best', handles=handles)
         
-    else:
+    # else:
         ax[0].legend(loc='best')
 
     
@@ -200,9 +202,11 @@ def plot_samples(x, y, windowlist, flat_samples, add_nebular = True, plot_median
     ax[1].set_ylim(-0.7,0.7)
     
     plt.tight_layout()
-    
-    
+
     ### Save the file as a PDF?
     if savefile:
-        plt.savefig(savefile_name+".pdf", bbox_inches='tight', overwrite=True)
-    plt.show()
+        plt.savefig(savefile_name+".pdf", bbox_inches='tight')
+    else:
+        plt.show()
+
+    return

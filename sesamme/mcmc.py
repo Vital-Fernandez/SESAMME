@@ -296,3 +296,79 @@ def run_sesamme(filename, runname, x, y, yerr, model_cube, ion_table, mask, add_
         
     else:
         print("\n Unknown response. Please use y / yes / Y / YES to begin or n / no / N / NO to change your mind.")
+
+
+def run_batch_sesamme(filename, runname, x, y, yerr, model_cube, ion_table, mask,
+                      add_nebular=True, save_backend=True):
+    """
+    Initiate an MCMC procedure and write the results to a file/extension name.
+
+    Parameters
+    ----------
+    filename : str
+        Name of \*.H5 file to write results to
+    runname : str
+        Extension/run name within the file; can store multiple runs in a single \*.H5 file
+    x : array-like
+        Wavelength array
+    y : array-like
+        Flux array
+    yerr : array-like
+        Flux uncertainty array
+    model_cube : FITS
+        Multi-extension FITS cube containing SSP models
+    ion_table : astropy Table
+        Table object containing ionizing fluxes per SSP
+    mask : array-like
+        Marks which wavelength bins to ignore during fitting
+    add_nebular : Boolean
+        Determines whether to add nebular continuum emission to a model
+    save_backend : Boolean
+        If True (default), write a standard emcee HDFBackend file once sampling
+        is finished, so downstream tools (print_stats, plot_samples, etc.) that
+        expect an HDFBackend/reader keep working unchanged. If False, only the
+        lightweight .npz is written. Either way, no HDF5 I/O happens during
+        the sampling loop itself.
+    """
+    global nwalkers, nsteps, ndim
+    global initial_pos
+
+    print("Active extinction law = " + models.use_ext_law + "; Ensemble size = " + str(nwalkers) +
+         "; Chain length = " + str(nsteps))
+
+    # No backend attached during sampling -> no per-step disk I/O
+    sampler = emcee.EnsembleSampler(nwalkers, ndim, log_posterior, args=(x, y, yerr, model_cube, ion_table, mask, add_nebular))
+
+    sampler.run_mcmc(initial_pos, nsteps, progress=True)
+
+    print("Mean acceptance fraction: {0:.3f}".format(np.mean(sampler.acceptance_fraction)))
+
+    chain = sampler.get_chain()               # (nsteps, nwalkers, ndim)
+    log_prob = sampler.get_log_prob()          # (nsteps, nwalkers)
+    acc_frac = sampler.acceptance_fraction      # (nwalkers,)
+
+    # always save the lightweight, fast version
+    npz_name = filename.with_name(filename.stem + f"_{runname}.npz")
+    np.savez(npz_name, chain=chain, log_prob=log_prob,
+            acceptance_fraction=acc_frac, nwalkers=nwalkers, ndim=ndim)
+    print(f"Saved chain to {npz_name}")
+
+    # optionally also write a standard HDFBackend file, in one bulk pass
+    # at the end -- keeps compatibility with anything expecting an
+    # emcee HDFBackend/reader, without slowing down the sampling itself
+    if save_backend:
+        backend = emcee.backends.HDFBackend(filename, name=runname)
+        backend.reset(nwalkers, ndim)
+        backend.grow(nsteps, None)
+
+        random_state = sampler.random_state  # RNG state after the run
+
+        for i in range(nsteps):
+            backend.save_step(
+                emcee.state.State(chain[i], log_prob=log_prob[i],
+                                  random_state=random_state),
+                accepted=np.ones(nwalkers, dtype=bool),
+            )
+        print(f"Saved HDF5 backend to {filename} [{runname}]")
+
+    return sampler

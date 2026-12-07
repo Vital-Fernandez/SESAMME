@@ -233,7 +233,7 @@ Accepted values are 'CCM', 'Fitzpatrick99', 'ODonnell', 'FitzMassa07', 'Gordon23
     
     use_ext_law = ext_curve
     
-    print("Model spectra will now be reddened assuming the", ext_curve, "extinction curve")
+    # print("Model spectra will now be reddened assuming the", ext_curve, "extinction curve")
 
 #########################
 
